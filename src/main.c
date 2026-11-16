@@ -1,195 +1,186 @@
 #include <SoapySDR/Device.h>
 #include <SoapySDR/Formats.h>
-#include <stdio.h> //printf
-#include <stdlib.h> //free
+#include <stdio.h>
+#include <stdlib.h>
 #include <stdint.h>
 #include <complex.h>
+#include <string.h>
 
-int main(void)
+#include "config.h"
+#include "signal.h"
+
+int main(int argc, char **argv)
 {
-    // Создание сущности устройства
-    // args can be user defined or from the enumeration result
-    SoapySDRKwargs args = {};
-    SoapySDRKwargs_set(&args, "driver", "plutosdr");
-    if (1) {
-        SoapySDRKwargs_set(&args, "uri", "usb:");
-    } else {
-        SoapySDRKwargs_set(&args, "uri", "ip:192.168.2.1");
+    AppConfig Config;
+    if (parse_config(&Config, argc, argv) != 0) {
+        return EXIT_FAILURE;
     }
+
+    SoapySDRKwargs args = {0};
+    SoapySDRKwargs_set(&args, "driver", "plutosdr");
+    SoapySDRKwargs_set(&args, "uri", Config.uri);
     SoapySDRKwargs_set(&args, "direct", "1");
     SoapySDRKwargs_set(&args, "timestamp_every", "1920");
     SoapySDRKwargs_set(&args, "loopback", "0");
+
     SoapySDRDevice *sdr = SoapySDRDevice_make(&args);
     SoapySDRKwargs_clear(&args);
 
-    if (sdr == NULL)
-    {
+    if (sdr == NULL) {
         printf("SoapySDRDevice_make fail: %s\n", SoapySDRDevice_lastError());
         return EXIT_FAILURE;
     }
 
-    // Настраиваем устройства RX\TX
-    if (SoapySDRDevice_setSampleRate(sdr, SOAPY_SDR_RX, 0, 1e6) != 0)
-    {
+    // Настройка RX 
+    if (SoapySDRDevice_setSampleRate(sdr, SOAPY_SDR_RX, 0, Config.rate) != 0)
         printf("setSampleRate rx fail: %s\n", SoapySDRDevice_lastError());
-    }
-    if (SoapySDRDevice_setFrequency(sdr, SOAPY_SDR_RX, 0, 800e6, NULL) != 0)
-    {
+    if (SoapySDRDevice_setFrequency(sdr, SOAPY_SDR_RX, 0, Config.rx_freq, NULL) != 0)
         printf("setFrequency rx fail: %s\n", SoapySDRDevice_lastError());
-    }
-    if (SoapySDRDevice_setSampleRate(sdr, SOAPY_SDR_TX, 0, 1e6) != 0)
-    {
-        printf("setSampleRate tx fail: %s\n", SoapySDRDevice_lastError());
-    }
-    if (SoapySDRDevice_setFrequency(sdr, SOAPY_SDR_TX, 0, 800e6, NULL) != 0)
-    {
-        printf("setFrequency tx fail: %s\n", SoapySDRDevice_lastError());
-    }
-    printf("SoapySDRDevice_getFrequency tx: %lf\n", SoapySDRDevice_getFrequency(sdr, SOAPY_SDR_TX, 0));
-    
-    // Настройка каналов и стримов
-    size_t channels[] = {0} ; // {0} or {0, 1} 
-    // TODO: - с вариантом {0, 1} необходимо разробраться, не работают 2 канала
+    if (SoapySDRDevice_setGain(sdr, SOAPY_SDR_RX, 0, Config.rx_gain) != 0)
+        printf("setGain rx fail: %s\n", SoapySDRDevice_lastError());
 
+    // Настройка TX 
+    if (SoapySDRDevice_setSampleRate(sdr, SOAPY_SDR_TX, 0, Config.rate) != 0)
+        printf("setSampleRate tx fail: %s\n", SoapySDRDevice_lastError());
+    if (SoapySDRDevice_setFrequency(sdr, SOAPY_SDR_TX, 0, Config.tx_freq, NULL) != 0)
+        printf("setFrequency tx fail: %s\n", SoapySDRDevice_lastError());
+    if (SoapySDRDevice_setGain(sdr, SOAPY_SDR_TX, 0, Config.tx_gain) != 0)
+        printf("setGain tx fail: %s\n", SoapySDRDevice_lastError());
+
+    printf("TX несущая: %.3f МГц\n", SoapySDRDevice_getFrequency(sdr, SOAPY_SDR_TX, 0) / 1e6);
+    printf("RX несущая: %.3f МГц\n", SoapySDRDevice_getFrequency(sdr, SOAPY_SDR_RX, 0) / 1e6);
+
+    // Стримы
+    size_t channels[] = {0};
     size_t channel_count = sizeof(channels) / sizeof(channels[0]);
-    SoapySDRStream *rxStream = SoapySDRDevice_setupStream(sdr, SOAPY_SDR_RX, SOAPY_SDR_CS16, channels, channel_count, NULL);
-    if (rxStream == NULL)
-    {
+
+    SoapySDRStream *rxStream = SoapySDRDevice_setupStream(
+        sdr, SOAPY_SDR_RX, SOAPY_SDR_CS16, channels, channel_count, NULL);
+    if (rxStream == NULL) {
         printf("setupStream rx fail: %s\n", SoapySDRDevice_lastError());
         SoapySDRDevice_unmake(sdr);
         return EXIT_FAILURE;
     }
-    if(SoapySDRDevice_setGain(sdr, SOAPY_SDR_RX, channels, 30.0) !=0 ){
-        printf("setGain rx fail: %s\n", SoapySDRDevice_lastError());
-    }
-    if(SoapySDRDevice_setGain(sdr, SOAPY_SDR_TX, channels, -40.0) !=0 ){
-        printf("setGain tx fail: %s\n", SoapySDRDevice_lastError());
-    }
-    SoapySDRStream *txStream = SoapySDRDevice_setupStream(sdr, SOAPY_SDR_TX, SOAPY_SDR_CS16, channels, channel_count, NULL);
-    if (txStream == NULL)
-    {
+
+    SoapySDRStream *txStream = SoapySDRDevice_setupStream(
+        sdr, SOAPY_SDR_TX, SOAPY_SDR_CS16, channels, channel_count, NULL);
+    if (txStream == NULL) {
         printf("setupStream tx fail: %s\n", SoapySDRDevice_lastError());
+        SoapySDRDevice_closeStream(sdr, rxStream);
         SoapySDRDevice_unmake(sdr);
         return EXIT_FAILURE;
     }
 
-    // Получение MTU (Maximum Transmission Unit), в нашем случае - размер буферов. 
     size_t rx_mtu = SoapySDRDevice_getStreamMTU(sdr, rxStream);
     size_t tx_mtu = SoapySDRDevice_getStreamMTU(sdr, txStream);
-    printf("MTU - TX: %lu, RX: %lu\n", tx_mtu, rx_mtu);
-    
+    printf("MTU - TX: %zu, RX: %zu\n", tx_mtu, rx_mtu);
 
-    int16_t tx_buff[2*tx_mtu];
-    int16_t rx_buffer[2*rx_mtu];
-    //int16_t *rx_buffer = (int16_t *)malloc(2 * rx_mtu * sizeof(int16_t));
-
-    //заполнение tx_buff значениями сэмплов первые 16 бит - I, вторые 16 бит - Q.
-    for (int i = 0; i < 2 * tx_mtu; i+=2)
-    {
-        tx_buff[i] = 2000 ;
-        tx_buff[i+1] = 2000 ;
+    // Буферы
+    int16_t *tx_buffer = malloc(2 * tx_mtu * sizeof(int16_t));
+    int16_t *rx_buffer = malloc(2 * rx_mtu * sizeof(int16_t));
+    if (!tx_buffer || !rx_buffer) {
+        perror("malloc");
+        free(tx_buffer);
+        free(rx_buffer);
+        SoapySDRDevice_closeStream(sdr, rxStream);
+        SoapySDRDevice_closeStream(sdr, txStream);
+        SoapySDRDevice_unmake(sdr);
+        return EXIT_FAILURE;
     }
 
-    //prepare fixed bytes in transmit buffer
-    //we transmit a pattern of FFFF FFFF [TS_0]00 [TS_1]00 [TS_2]00 [TS_3]00 [TS_4]00 [TS_5]00 [TS_6]00 [TS_7]00 FFFF FFFF
-    //that is a flag (FFFF FFFF) followed by the 64 bit timestamp, split into 8 bytes and packed into the lsb of each of the DAC words.
-    //DAC samples are left aligned 12-bits, so each byte is left shifted into place
-    for(size_t i = 0; i < 2; i++)
-    {
-        tx_buff[0 + i] = 0xffff;
-        // 8 x timestamp words
-        tx_buff[10 + i] = 0xffff;
-    }
+    size_t global_sample_index = 0;
+    size_t rx_samples = 0;
 
-    //activate streams
-    SoapySDRDevice_activateStream(sdr, rxStream, 0, 0, 0); //start streaming
-    SoapySDRDevice_activateStream(sdr, txStream, 0, 0, 0); //start streaming
+    if (SoapySDRDevice_activateStream(sdr, rxStream, 0, 0, 0) != 0)
+        printf("activateStream rx fail: %s\n", SoapySDRDevice_lastError());
+    if (SoapySDRDevice_activateStream(sdr, txStream, 0, 0, 0) != 0)
+        printf("activateStream tx fail: %s\n", SoapySDRDevice_lastError());
 
-    //here goes
     printf("Start test...\n");
-    const long  timeoutUs = 400000; // arbitrarily chosen (взяли из srsRAN)
+    const long timeoutUs = 400000;
+
+    const char *current_file = (Config.mode == 0) ? "Txdata.pcm" : "Rxdata.pcm";
+    FILE *dump_file = fopen(current_file, "wb");
+    if (!dump_file) perror("fopen");
 
     long long last_time = 0;
+    size_t iteration_count = 500;
 
-    // Пример по записи сэмплов в фай. Не использовать в Release, операция не быстрая
-    #if 0
-    FILE *file = fopen("txdata.pcm", "a+");
-    fwrite(txp[0], proc->writeBlockSize * sizeof(int), 1, file);
-    fclose(file);
-    #endif
-
-    // Создаем файл для записи сэмплов с rx_buff
-    FILE *file = fopen("txdata.pcm", "w");
-    
-    // Количество итерация
-    size_t iteration_count = 10;
-    // Начинается работа с получением и отправкой сэмплов
-    for (size_t buffers_read = 0; buffers_read < iteration_count; buffers_read++)
-    {
+    // Очистка буфера RX (дрейн начального мусора/задержки)
+    for (size_t n = 0; n < 16; ) {
         void *rx_buffs[] = {rx_buffer};
-        int flags;        // flags set by receive operation
-        long long timeNs; //timestamp for receive buffer
+        int flags = 0;
+        long long t = 0;
+        int sr = SoapySDRDevice_readStream(sdr, rxStream, rx_buffs, rx_mtu, &flags, &t, timeoutUs);
+        if (sr < 0) continue;
+        n++;
+    }
+
+    for (size_t buffers_read = 0; buffers_read < iteration_count; buffers_read++) {
+        void *rx_buffs[] = {rx_buffer};
+        int flags = 0;
+        long long timeNs = 0;
 
         int sr = SoapySDRDevice_readStream(sdr, rxStream, rx_buffs, rx_mtu, &flags, &timeNs, timeoutUs);
-        if (sr < 0)
-        {
-            // Skip read on error (likely timeout)
-            continue;
-        }
-  
-        // Dump info
-        printf("Buffer: %lu - Samples: %i, Flags: %i, Time: %lli, TimeDiff: %lli\n", buffers_read, sr, flags, timeNs, timeNs - last_time);
-        fwrite(rx_buffer, 2* rx_mtu * sizeof(int16_t), 1, file);
+        if (sr < 0) continue;
+
+        printf("Buffer: %zu - Samples: %i, Flags: %i, Time: %lli, TimeDiff: %lli\n",
+               buffers_read, sr, flags, timeNs, timeNs - last_time);
         last_time = timeNs;
 
-        // Переменная для времени отправки сэмплов относительно текущего приема
-        long long tx_time = timeNs + (4 * 1000 * 1000); // на 4 [мс] в будущее
+        if (Config.mode == 1 && dump_file)
+            fwrite(rx_buffer, sizeof(int16_t) * 2, (size_t)sr, dump_file);
 
-        // Добавляем время, когда нужно передать блок tx_buff, через N -наносекунд
-        for(size_t i = 0; i < 8; i++)
-        {
-            // Extract byte from tx time
-            uint8_t tx_time_byte = (tx_time >> (i * 8)) & 0xff;
+        // === НАЧАЛО ПРИЕМНИКА: согласованный фильтр + децимация + детект пачки ===
+        if (Config.mode == 1) {
+            double rx_level = 0.0;
+            RxEvent rx_event = rx_process(rx_buffer, (size_t)sr, &rx_level);
 
-            // Add byte to buffer
-            tx_buff[2 + i] = tx_time_byte << 4;
+            if (rx_event == RX_EVENT_BURST_START)
+                printf("RX: начало пачки, уровень %.1f, отсчёт %zu\n", rx_level, rx_samples);
+            else if (rx_event == RX_EVENT_BURST_END)
+                printf("RX: конец пачки, символов %zu\n", rx_get_symbols(NULL, NULL, 0));
+
+            rx_samples += (size_t)sr;
         }
 
-        // Send buffer
-        void *tx_buffs[] = {tx_buff};
-        if( (buffers_read == 2) ){
-            printf("buffers_read: %d\n", buffers_read);
-            flags = SOAPY_SDR_HAS_TIME;
-            int st = SoapySDRDevice_writeStream(sdr, txStream, (const void * const*)tx_buffs, tx_mtu, &flags, tx_time, timeoutUs);
+        // === ГЕНЕРАЦИЯ СИГНАЛА С ПАУЗАМИ ===
+        generate_modulated_samples(tx_buffer, tx_mtu, buffers_read, MOD_QPSK);
+
+        // Вычисляем время передачи: на 4 мс вперед относительно текущего RX timestamp
+        long long tx_time = timeNs + (4 * 1000 * 1000LL);
+
+        // === УПАКОВКА ВРЕМЕННЫХ МЕТОК ===
+        pack_timestamp(tx_buffer, tx_time);
+
+        if (Config.mode == 0 && dump_file)
+            fwrite(tx_buffer, sizeof(int16_t) * 2, tx_mtu, dump_file);
+
+        // Отправка TX-буфера
+        if (buffers_read > 0) {
+            void *tx_buffs[] = {tx_buffer};
+            int tx_flags = SOAPY_SDR_HAS_TIME;
+
+            int st = SoapySDRDevice_writeStream(sdr, txStream, (const void * const *)tx_buffs,
+                                                tx_mtu, &tx_flags, tx_time, timeoutUs);
             if ((size_t)st != tx_mtu)
-            {
-                printf("TX Failed: %i\n", st);
-            }
+                printf("TX Failed: %i (%s)\n", st, SoapySDRDevice_lastError());
         }
-        
-    }
-    fclose(file);
 
-    //stop streaming
+        global_sample_index += tx_mtu;
+    }
+
+    if (dump_file) fclose(dump_file);
+
     SoapySDRDevice_deactivateStream(sdr, rxStream, 0, 0);
     SoapySDRDevice_deactivateStream(sdr, txStream, 0, 0);
-
-    //shutdown the stream
     SoapySDRDevice_closeStream(sdr, rxStream);
     SoapySDRDevice_closeStream(sdr, txStream);
-
-    //cleanup device handle
     SoapySDRDevice_unmake(sdr);
 
-    // Process each rx buffer, looking for transmitted timestamp
-    for (size_t j = 0; j < channel_count; j++)
-    {
-        printf("Checking channel %zu\n", j);
-        //check_channel(sample_count, channel_count, j, tx_timestamps, rx_timestamps, (uint16_t**)rx_buff, rx_mtu);
-    }
+    free(tx_buffer);
+    free(rx_buffer);
 
-    //all done
     printf("test complete!\n");
-
     return EXIT_SUCCESS;
 }
