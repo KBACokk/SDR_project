@@ -275,33 +275,28 @@
 
 ### 1. Установка зависимостей (Ubuntu / Debian / WSL)
 ```bash
+git clone https://github.com/KBACokk/SDR_project.git
 sudo apt update
 sudo apt install -y build-essential cmake git \
     libsoapysdr-dev soapysdr-module-all soapysdr-tools \
     libiio-dev libiio-utils \
     libglfw3-dev libgl1-mesa-dev
+cd SDR_project
+mkdir build && cd build
+cmake ..
+make
 ```
 
-### 2. Сборка проекта
-```bash
-chmod +x build_linux.sh
-./build_linux.sh
-```
-
-### 3. Запуск
+### 2. Запуск
 
 **Терминал 1 (Передатчик TX):**
 ```bash
-./build/main 0
-# Либо с явным адресом устройства:
-./build/main 0 usb:1.11.5
+./main 0 # Запуска TX
 ```
 
 **Терминал 2 (Приёмник RX):**
 ```bash
-./build/main 1
-# Либо с явным адресом устройства:
-./build/main 1 usb:1.13.5
+./main 1 # Запуска RX
 ```
 
 ---
