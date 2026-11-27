@@ -4,7 +4,8 @@
 
 **Автор:** Стаценко А. О.  
 **Преподаватели:** Ахпашев Р. В., Попович И. А., Московских Д., Ошлаков К.  
-**Основные инструменты:** ADALM Pluto SDR (2 шт.), SoapySDR, libiio, Dear ImGui, OpenGL, GLFW, C++17, CMake, Python, NumPy и Matplotlib.
+
+![SDR_Project](img/SDR_Project.jpg)  
 
 ---
 
