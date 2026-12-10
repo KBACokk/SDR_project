@@ -8,7 +8,6 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
-# Поиск библиотеки SoapySDR (через CMake Config или PkgConfig)
 find_package(SoapySDR QUIET)
 if(NOT SoapySDR_FOUND)
     find_package(PkgConfig QUIET)
@@ -18,16 +17,9 @@ if(NOT SoapySDR_FOUND)
 endif()
 
 if(NOT SoapySDR_FOUND)
-    message(FATAL_ERROR
-        "\n========================================================================\n"
-        "  ОШИБКА: Библиотека SoapySDR не найдена в системе!\n"
-        "  Установите необходимые пакеты в WSL командой:\n"
-        "    sudo apt update && sudo apt install -y libsoapysdr-dev soapysdr-module-all\n"
-        "========================================================================\n"
-    )
+    message(FATAL_ERROR "Библиотека SoapySDR не найдена в системе!")
 endif()
 
-# Включаемые директории
 include_directories(
     ${PROJECT_SOURCE_DIR}/include
     ${PROJECT_SOURCE_DIR}/imgui
@@ -35,11 +27,15 @@ include_directories(
     ${SoapySDR_INCLUDE_DIRS}
 )
 
-# Исходные файлы проекта C++ и Dear ImGui
 set(SOURCE_FILES
     src/main.cpp
     src/config.cpp
-    src/signal.cpp
+    src/pluto.cpp
+    src/rrc_filter.cpp
+    src/time_sync.cpp
+    src/freq_sync.cpp
+    src/transmitter.cpp
+    src/receiver.cpp
     src/gui.cpp
     imgui/imgui.cpp
     imgui/imgui_draw.cpp
@@ -56,7 +52,6 @@ endif()
 
 add_executable(main ${SOURCE_FILES})
 
-# Копирование директории со шрифтами в папку сборки
 if(EXISTS ${PROJECT_SOURCE_DIR}/fonts)
     file(COPY ${PROJECT_SOURCE_DIR}/fonts DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
 endif()

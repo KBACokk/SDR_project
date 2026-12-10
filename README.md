@@ -268,6 +268,11 @@
 | Графический интерфейс | Отключён (чистый фоновый режим) | Включён (дашборд Dear ImGui) |
 | Выходной файл | `Txdata.pcm` | `Rxdata.pcm`, `test_rx.h`, `rx_symbols.pcm` |
 
+### Цифровая синхронизация приёмного тракта (на основе fzybot/sdrLessons):
+- **Символьная синхронизация:** Детектор ошибки Гарднера (**Gardner TED**) с ПИ-фильтром петли 2-го порядка и алгоритм **Мюллера-Мюллера** (`time_sync.hpp`), обеспечивающие адаптивное отслеживание тактовой частоты и выбор оптимальной точки стробирования символа.
+- **Частотно-фазовая синхронизация:** Петля Костаса (**Costas Loop** в `freq_sync.hpp`) для BPSK/QPSK, устраняющая набег фазы и вращение созвездия из-за разницы частот гетеродинов двух Pluto SDR.
+- **Фреймовая синхронизация:** Коррелятор преамбулы Баркера (11 бит) для фиксации начала пакета.
+
 ---
 
 <a id="сборка-и-запуск"></a>
@@ -325,16 +330,28 @@ SDR_project/
 │
 ├── include
 │   ├── config.hpp
+│   ├── freq_sync.hpp
 │   ├── gui.hpp
-│   └── signal.hpp
+│   ├── pluto.hpp
+│   ├── receiver.hpp
+│   ├── rrc_filter.hpp
+│   ├── signal_common.hpp
+│   ├── signal.hpp
+│   ├── time_sync.hpp
+│   └── transmitter.hpp
 ├── readcomplex.py
 ├── readrx.py
 └── src
     ├── config.cpp
     ├── find.sh
+    ├── freq_sync.cpp
     ├── gui.cpp
     ├── main.cpp
+    ├── pluto.cpp
     ├── read.py
-    └── signal.cpp                                      
+    ├── receiver.cpp
+    ├── rrc_filter.cpp
+    ├── time_sync.cpp
+    └── transmitter.cpp                                      
 ```
 
